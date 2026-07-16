@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vault — Password Strength Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0f1218;
+    --panel:#171b23;
+    --panel-2:#1d222c;
+    --hairline:#2a3040;
+    --brass:#c9a227;
+    --brass-dim:#8a7020;
+    --paper:#e9e4d6;
+    --paper-dim:#9a9689;
+    --red:#c1443c;
+    --amber:#c98a27;
+    --green:#4c9a6a;
+    --focus:#e9e4d6;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 50% 0%, #1a1f29 0%, var(--ink) 60%);
+    color:var(--paper);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:48px 20px;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.01ms !important; transition-duration:0.01ms !important;}
+  }
+
+  .console{
+    width:100%;
+    max-width:560px;
+  }
+
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.28em;
+    text-transform:uppercase;
+    color:var(--brass);
+    margin:0 0 10px 2px;
+  }
+
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:700;
+    font-optical-sizing:auto;
+    font-size:clamp(32px, 6vw, 44px);
+    line-height:1.05;
+    margin:0 0 6px 0;
+    color:var(--paper);
+    letter-spacing:-0.01em;
+  }
+
+  .sub{
+    color:var(--paper-dim);
+    font-size:14.5px;
+    line-height:1.5;
+    margin:0 0 32px 2px;
+    max-width:46ch;
+  }
+
+  .panel{
+    background:linear-gradient(180deg, var(--panel-2), var(--panel));
+    border:1px solid var(--hairline);
+    border-radius:6px;
+    padding:28px;
+    position:relative;
+    box-shadow: 0 30px 60px -30px rgba(0,0,0,0.6);
+  }
+
+  .panel::before{
+    content:"";
+    position:absolute;
+    top:0; left:0; right:0;
+    height:1px;
+    background:linear-gradient(90deg, transparent, rgba(201,162,39,0.35), transparent);
+  }
+
+  /* --- Dial: signature element, styled like a vault combination dial --- */
+  .dial-row{
+    display:flex;
+    align-items:center;
+    gap:22px;
+    margin-bottom:26px;
+  }
+
+  .dial-wrap{
+    position:relative;
+    width:104px;
+    height:104px;
+    flex:none;
+  }
+
+  .dial-svg{ width:100%; height:100%; }
+
+  .dial-track{
+    fill:none;
+    stroke:var(--hairline);
+    stroke-width:6;
+  }
+
+  .dial-fill{
+    fill:none;
+    stroke-width:6;
+    stroke-linecap:butt;
+    transform:rotate(-90deg);
+    transform-origin:52px 52px;
+    transition:stroke-dashoffset 0.4s cubic-bezier(.4,0,.2,1), stroke 0.4s ease;
+  }
+
+  .dial-center{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+  }
+
+  .dial-bits{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:20px;
+    font-weight:600;
+    color:var(--paper);
+    line-height:1;
+  }
+  .dial-bits-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:9px;
+    letter-spacing:0.14em;
+    color:var(--paper-dim);
+    margin-top:3px;
+    text-transform:uppercase;
+  }
+
+  .verdict-block{ flex:1; min-width:0; }
+
+  .verdict{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:23px;
+    margin:0 0 4px 0;
+    transition:color 0.3s ease;
+    color:var(--paper-dim);
+  }
+
+  .crack-time{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    color:var(--paper-dim);
+    line-height:1.5;
+  }
+  .crack-time b{ color:var(--paper); font-weight:500; }
+
+  /* --- Input --- */
+  .field{
+    position:relative;
+    margin-bottom:20px;
+  }
+
+  .field input{
+    width:100%;
+    background:var(--ink);
+    border:1px solid var(--hairline);
+    border-radius:4px;
+    padding:15px 46px 15px 16px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:16px;
+    color:var(--paper);
+    letter-spacing:0.03em;
+    transition:border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .field input::placeholder{ color:#565c6b; }
+
+  .field input:focus{
+    outline:none;
+    border-color:var(--brass-dim);
+    box-shadow:0 0 0 3px rgba(201,162,39,0.12);
+  }
+
+  .toggle-visibility{
+    position:absolute;
+    right:6px;
+    top:50%;
+    transform:translateY(-50%);
+    background:none;
+    border:none;
+    color:var(--paper-dim);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    cursor:pointer;
+    padding:8px 10px;
+    border-radius:3px;
+  }
+  .toggle-visibility:hover{ color:var(--paper); }
+  .toggle-visibility:focus-visible{ outline:2px solid var(--focus); outline-offset:2px; }
+
+  /* --- Tumblers: checklist styled as vault lock pins --- */
+  .tumblers{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:9px;
+    margin-bottom:22px;
+  }
+
+  .tumbler{
+    display:flex;
+    align-items:center;
+    gap:9px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    color:var(--paper-dim);
+    padding:8px 10px;
+    background:var(--ink);
+    border:1px solid var(--hairline);
+    border-radius:4px;
+    transition:border-color 0.25s ease, color 0.25s ease;
+  }
+
+  .tumbler .pin{
+    width:8px; height:8px;
+    border-radius:50%;
+    border:1.5px solid var(--hairline);
+    flex:none;
+    transition:background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .tumbler.set{
+    color:var(--paper);
+    border-color:rgba(76,154,106,0.35);
+  }
+  .tumbler.set .pin{
+    background:var(--green);
+    border-color:var(--green);
+    box-shadow:0 0 8px rgba(76,154,106,0.5);
+  }
+
+  /* --- Notes: dynamic feedback --- */
+  .notes{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    line-height:1.7;
+    color:var(--amber);
+    min-height:20px;
+  }
+  .notes.empty{ color:var(--paper-dim); }
+  .notes.danger{ color:var(--red); }
+  .notes.good{ color:var(--green); }
+
+  .footer-note{
+    text-align:center;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:#565c6b;
+    margin-top:18px;
+    letter-spacing:0.02em;
+  }
+</style>
+</head>
+<body>
+
+<div class="console">
+  <div class="eyebrow">Security Console</div>
+  <h1>What's behind the door?</h1>
+  <p class="sub">Every password is a combination. Type yours below — nothing leaves this page — and watch the tumblers fall into place as it strengthens.</p>
+
+  <div class="panel">
+
+    <div class="dial-row">
+      <div class="dial-wrap">
+        <svg class="dial-svg" viewBox="0 0 104 104">
+          <circle class="dial-track" cx="52" cy="52" r="44"></circle>
+          <circle id="dialFill" class="dial-fill" cx="52" cy="52" r="44"></circle>
+        </svg>
+        <div class="dial-center">
+          <div class="dial-bits" id="bitsValue">0</div>
+          <div class="dial-bits-label">bits</div>
+        </div>
+      </div>
+      <div class="verdict-block">
+        <p class="verdict" id="verdictText">Awaiting input</p>
+        <p class="crack-time" id="crackTime">Estimated crack time: <b>—</b></p>
+      </div>
+    </div>
+
+    <div class="field">
+      <input
+        type="password"
+        id="pwInput"
+        placeholder="Type a password…"
+        autocomplete="new-password"
+        spellcheck="false"
+        aria-label="Password to evaluate"
+      />
+      <button class="toggle-visibility" id="toggleBtn" type="button" aria-label="Show password">Show</button>
+    </div>
+
+    <div class="tumblers" id="tumblers">
+      <div class="tumbler" data-key="length"><span class="pin"></span><span>12+ characters</span></div>
+      <div class="tumbler" data-key="upper"><span class="pin"></span><span>Uppercase letter</span></div>
+      <div class="tumbler" data-key="lower"><span class="pin"></span><span>Lowercase letter</span></div>
+      <div class="tumbler" data-key="number"><span class="pin"></span><span>Number</span></div>
+      <div class="tumbler" data-key="symbol"><span class="pin"></span><span>Symbol</span></div>
+      <div class="tumbler" data-key="unique"><span class="pin"></span><span>No repeats/runs</span></div>
+    </div>
+
+    <p class="notes empty" id="notes">Start typing to see how this combination holds up.</p>
+  </div>
+
+  <p class="footer-note">Everything is evaluated locally in your browser. Nothing is transmitted or stored.</p>
+</div>
+
+<script>
+(function(){
+  const input = document.getElementById('pwInput');
+  const toggleBtn = document.getElementById('toggleBtn');
+  const dialFill = document.getElementById('dialFill');
+  const bitsValue = document.getElementById('bitsValue');
+  const verdictText = document.getElementById('verdictText');
+  const crackTime = document.getElementById('crackTime');
+  const notesEl = document.getElementById('notes');
+  const tumblers = document.querySelectorAll('.tumbler');
+
+  const RADIUS = 44;
+  const CIRC = 2 * Math.PI * RADIUS;
+  dialFill.style.strokeDasharray = CIRC.toFixed(2);
+  dialFill.style.strokeDashoffset = CIRC.toFixed(2);
+
+  const COMMON = new Set([
+    "password","123456","123456789","12345678","12345","1234567","qwerty",
+    "abc123","password1","111111","123123","letmein","welcome","monkey",
+    "dragon","football","iloveyou","admin","login","master","sunshine",
+    "princess","qwertyuiop","000000","1q2w3e4r","passw0rd","trustno1",
+    "starwars","freedom","whatever","shadow","superman","batman"
+  ]);
+
+  function hasRun(pw){
+    // sequential runs like "abcd" or "1234" or repeated chars "aaaa"
+    for(let i=0; i<pw.length-2; i++){
+      const a=pw.charCodeAt(i), b=pw.charCodeAt(i+1), c=pw.charCodeAt(i+2);
+      if((b-a===1 && c-b===1) || (a-b===1 && b-c===1)) return true;
+      if(a===b && b===c) return true;
+    }
+    return false;
+  }
+
+  function poolSize(pw){
+    let pool = 0;
+    if(/[a-z]/.test(pw)) pool += 26;
+    if(/[A-Z]/.test(pw)) pool += 26;
+    if(/[0-9]/.test(pw)) pool += 10;
+    if(/[^a-zA-Z0-9]/.test(pw)) pool += 33;
+    return pool || 1;
+  }
+
+  function estimateBits(pw){
+    if(!pw) return 0;
+    const pool = poolSize(pw);
+    let bits = pw.length * Math.log2(pool);
+    if(COMMON.has(pw.toLowerCase())) bits = Math.min(bits, 6);
+    if(hasRun(pw)) bits *= 0.7;
+    // penalize heavy repetition of a short substring
+    const uniqueChars = new Set(pw).size;
+    if(pw.length > 0 && uniqueChars / pw.length < 0.4) bits *= 0.6;
+    return Math.max(0, Math.round(bits));
+  }
+
+  function crackTimeLabel(bits){
+    if(bits === 0) return "—";
+    const guessesPerSecond = 1e10; // offline fast-hash attack, rough benchmark
+    const combos = Math.pow(2, bits);
+    const seconds = combos / guessesPerSecond / 2; // average case
+
+    const units = [
+      ["second", 60],
+      ["minute", 60],
+      ["hour", 24],
+      ["day", 365],
+      ["year", 100],
+      ["century", Infinity]
+    ];
+    let value = seconds;
+    let unitLabel = "second";
+    if(value < 1) return "instantly";
+    for(let i=0; i<units.length; i++){
+      const [label, cap] = units[i];
+      unitLabel = label;
+      if(value < cap) break;
+      value = value / cap;
+    }
+    let display;
+    if(unitLabel === "century" && value > 1000){
+      display = value.toExponential(1) + " centuries";
+    } else {
+      display = Math.round(value) + " " + unitLabel + (Math.round(value) === 1 ? "" : "s");
+    }
+    return display;
+  }
+
+  function tier(bits, pw){
+    if(!pw) return { label: "Awaiting input", color: "var(--paper-dim)", key: "none" };
+    if(bits < 28) return { label: "Wide open", color: "var(--red)", key: "weak" };
+    if(bits < 45) return { label: "Flimsy", color: "var(--amber)", key: "fair" };
+    if(bits < 65) return { label: "Holding", color: "#d9c25a", key: "good" };
+    if(bits < 85) return { label: "Solid", color: "var(--green)", key: "strong" };
+    return { label: "Vault-grade", color: "var(--green)", key: "excellent" };
+  }
+
+  function buildNotes(pw, checks, bits){
+    if(!pw){
+      notesEl.className = "notes empty";
+      notesEl.textContent = "Start typing to see how this combination holds up.";
+      return;
+    }
+    if(COMMON.has(pw.toLowerCase())){
+      notesEl.className = "notes danger";
+      notesEl.textContent = "This is one of the most commonly leaked passwords on record. It would be tried first.";
+      return;
+    }
+    const missing = [];
+    if(!checks.length) missing.push("length (aim for 12+)");
+    if(!checks.upper) missing.push("an uppercase letter");
+    if(!checks.lower) missing.push("a lowercase letter");
+    if(!checks.number) missing.push("a number");
+    if(!checks.symbol) missing.push("a symbol");
+    if(!checks.unique) missing.push("more variety — avoid repeats and sequences");
+
+    if(missing.length === 0){
+      notesEl.className = "notes good";
+      notesEl.textContent = "Every tumbler is set. This combination resists both guessing and brute force.";
+    } else {
+      notesEl.className = "notes";
+      notesEl.textContent = "Still missing: " + missing.join(", ") + ".";
+    }
+  }
+
+  function update(){
+    const pw = input.value;
+    const bits = estimateBits(pw);
+    const maxBits = 100;
+    const fraction = Math.min(bits / maxBits, 1);
+    const offset = CIRC * (1 - fraction);
+    dialFill.style.strokeDashoffset = offset.toFixed(2);
+
+    const t = tier(bits, pw);
+    dialFill.style.stroke = t.color;
+    bitsValue.textContent = bits;
+    verdictText.textContent = t.label;
+    verdictText.style.color = t.color;
+    crackTime.innerHTML = pw
+      ? 'Estimated crack time: <b>' + crackTimeLabel(bits) + '</b>'
+      : 'Estimated crack time: <b>—</b>';
+
+    const checks = {
+      length: pw.length >= 12,
+      upper: /[A-Z]/.test(pw),
+      lower: /[a-z]/.test(pw),
+      number: /[0-9]/.test(pw),
+      symbol: /[^a-zA-Z0-9]/.test(pw),
+      unique: pw.length > 0 && !hasRun(pw) && (new Set(pw).size / pw.length) >= 0.4
+    };
+
+    tumblers.forEach(function(el){
+      const key = el.getAttribute('data-key');
+      el.classList.toggle('set', !!checks[key]);
+    });
+
+    buildNotes(pw, checks, bits);
+  }
+
+  toggleBtn.addEventListener('click', function(){
+    const isPw = input.type === 'password';
+    input.type = isPw ? 'text' : 'password';
+    toggleBtn.textContent = isPw ? 'Hide' : 'Show';
+    toggleBtn.setAttribute('aria-label', isPw ? 'Hide password' : 'Show password');
+    input.focus();
+  });
+
+  input.addEventListener('input', update);
+  update();
+})();
+</script>
+
+</body>
+</html>
